@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { faces, colors, stickers, turn } from "./model";
+import { faces, colors, stickers, turn, rotate } from "./model";
 export function createScene(
   canvas: HTMLCanvasElement,
   pick: (i: number) => void,
@@ -85,16 +85,55 @@ export function createScene(
   indicator.add(arc, head);
   indicator.visible = false;
   scene.add(indicator);
-  function paint(value: string, next?: string) {
+  const ghostLayer = new T.Group();
+  const previews = plastic.map((m) => {
+    const clone = m.clone();
+    clone.transparent = true;
+    clone.opacity = 0.65;
+    clone.depthWrite = false;
+    return clone;
+  });
+  const previewTiles = tiles.map((t) => {
+    const m = new T.Mesh(tile, previews[0]);
+    m.quaternion.copy(t.quaternion);
+    ghostLayer.add(m);
+    return m;
+  });
+  const positions = pieces.map((p) => p.position.clone());
+  scene.add(ghostLayer);
+  function paint(
+    value: string,
+    next?: string,
+    expanded = false,
+    ghost = false,
+  ) {
+    const distance = expanded ? 1.4 : 1;
+    pieces.forEach((p, i) =>
+      p.position.copy(positions[i]).multiplyScalar(distance),
+    );
+    ghostLayer.visible = ghost && !!next;
+    if (ghost && next) {
+      const future = rotate(value, next);
+      previewTiles.forEach((m, i) => {
+        m.visible = value[i] !== future[i];
+        m.material = previews[faces.indexOf(future[i])];
+        m.position
+          .copy(stickers[i].position)
+          .multiplyScalar(distance)
+          .addScaledVector(stickers[i].normal, 0.56);
+        m.scale.set(0.78, 0.78, 1);
+      });
+    }
     tiles.forEach(
       (tile, i) => (tile.material = plastic[faces.indexOf(value[i])]),
     );
     indicator.visible = !!next;
     if (next) {
       const { axis, angle } = turn(next);
-      indicator.position.copy(axis).multiplyScalar(1.54);
+      indicator.position.copy(axis).multiplyScalar(distance + 0.54);
+      indicator.scale.setScalar(distance);
       indicator.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), axis);
-      indicator.scale.set(1, angle > 0 ? -1 : 1, 1);
+      indicator.scale.y *= angle > 0 ? -1 : 1;
     }
     render();
   }
@@ -104,8 +143,9 @@ export function createScene(
     const layer = new T.Group();
     scene.add(layer);
     indicator.visible = false;
+    ghostLayer.visible = false;
     pieces
-      .filter((p) => p.position.dot(axis) === 1)
+      .filter((p, i) => positions[i].dot(axis) === 1)
       .forEach((p) => layer.add(p));
     const start = performance.now();
     function tick(t: number) {
@@ -156,6 +196,7 @@ export function createScene(
         arc.geometry,
         head.geometry,
         ...plastic,
+        ...previews,
       ])
         resource.dispose();
     },

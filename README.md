@@ -4,6 +4,8 @@
 
 [![Cubix · Cubo 3D passo a passo](docs/demo.png)](https://jcsvg.github.io/cubix/)
 
+Compartilhe a posição e a orientação por URL. A vista expandida separa as peças e o modo fantasma antecipa o próximo giro. O modo professor explica a notação, as fases de Kociemba e a comparação com busca por profundidade crescente até quatro giros.
+
 ## Controles
 
 | Ação | Controle |

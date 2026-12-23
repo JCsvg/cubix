@@ -1,3 +1,4 @@
+import { readLink, share } from "./study";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -22,7 +23,9 @@ function instruction(m: string) {
   return "Gire a face " + names[faces.indexOf(m[0])] + " " + angle + ".";
 }
 const orientationKey = "cubix-orientation-v1";
+const shared = readLink(location.hash);
 function initialOrientation() {
+  if (shared) return { top: shared.top, front: shared.front };
   try {
     const { top, front } = JSON.parse(
       localStorage.getItem(orientationKey) ?? "{}",
@@ -48,7 +51,18 @@ function Cubix() {
     } catch {}
     view.current?.home();
   }
-  const [state, set] = useState(scramble);
+  const [state, set] = useState(() => shared?.state ?? scramble());
+  const [expanded, expand] = useState(false),
+    [ghost, preview] = useState(false),
+    [teacher, teach] = useState(false);
+  const [link, copy] = useState("");
+  const [comparison, compare] = useState<{
+    moves: string[] | null;
+    visited: number;
+    ms: number;
+  }>();
+  const [runtime, timing] = useState(0);
+  const [original, keep] = useState<string[]>([]);
   const [mode, changeMode] = useState("Girar");
   const [brush, select] = useState("F");
   const [history, remember] = useState<string[]>([]);
@@ -83,9 +97,16 @@ function Cubix() {
     };
   }, []);
   useLayoutEffect(() => {
-    view.current?.paint(displayed, next);
-  }, [displayed, next]);
+    view.current?.paint(displayed, next, expanded, ghost);
+  }, [displayed, next, expanded, ghost]);
+  useEffect(() => {
+    copy("");
+  }, [state, top, front]);
   function reset(s: string) {
+    worker.current?.terminate();
+    worker.current = null;
+    compare(undefined);
+    keep([]);
     set(s);
     seek(0);
     setMoves([]);
@@ -169,11 +190,17 @@ function Cubix() {
       { type: "module" },
     ));
     thread.onmessage = ({ data }) => {
+      if (data.comparison) {
+        compare(data.comparison);
+        return;
+      }
       wait(false);
       if (data.error) {
         warn(data.error);
         return;
       }
+      timing(data.ms);
+      keep(data.moves);
       setMoves(data.moves);
       seek(0);
       remember([]);
@@ -201,6 +228,125 @@ function Cubix() {
           Restaurar
         </button>
       </header>
+      <div className="study">
+        <button
+          disabled={disabled}
+          onClick={async () => {
+            const url = location.href.split("#")[0] + share(state, top, front);
+            try {
+              await navigator.clipboard.writeText(url);
+              copy("Copiado");
+            } catch {
+              copy(url);
+            }
+          }}
+        >
+          Compartilhar cubo
+        </button>
+        <button
+          disabled={disabled}
+          aria-pressed={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          Vista expandida
+        </button>
+        <button
+          disabled={disabled}
+          aria-pressed={ghost}
+          onClick={() => preview(!ghost)}
+        >
+          Modo fantasma
+        </button>
+        <button aria-pressed={teacher} onClick={() => teach(!teacher)}>
+          Modo professor
+        </button>
+        {link === "Copiado" ? (
+          <small>Link copiado</small>
+        ) : (
+          link && (
+            <input
+              aria-label="Link do cubo"
+              readOnly
+              value={link}
+              onFocus={(e) => e.target.select()}
+            />
+          )
+        )}
+      </div>
+      {ghost && (
+        <p>
+          {next
+            ? "As cores menores mostram como as peças ficarão após o próximo giro."
+            : "Resolva o cubo para antecipar as cores do próximo movimento."}
+        </p>
+      )}
+      {teacher && (
+        <div className="lesson">
+          <b>
+            {next
+              ? "Passo " + (step + 1) + " · " + next
+              : "Como ler uma solução"}
+          </b>
+          <p>
+            {next
+              ? instruction(next) +
+                " Olhe diretamente para o centro " +
+                colorNames[frame.axes[faces.indexOf(next[0])]].toLowerCase() +
+                ". O giro move quatro cantos e quatro arestas. " +
+                [...state].filter((v, i) => v === solved[i]).length +
+                " adesivos estão na face correta agora. Após o giro serão " +
+                [...rotate(state, frame.logicalMove(next))].filter(
+                  (v, i) => v === solved[i],
+                ).length +
+                ". Uma etapa intermediária pode desfazer acertos."
+              : "U, R, F, D, L e B indicam as faces superior, direita, frontal, inferior, esquerda e traseira. O apóstrofo inverte o sentido e 2 indica meia volta."}
+          </p>
+          <p>
+            Kociemba primeiro orienta os cantos e as arestas e leva as quatro
+            arestas centrais à camada intermediária. A segunda fase usa giros de
+            cima e de baixo e meias-voltas laterais para posicionar as peças. A
+            busca por profundidade crescente testa caminhos de 0, 1, 2, 3 e 4
+            giros. A primeira solução encontrada nessa busca é mínima quando
+            cada meia-volta conta como um giro.
+          </p>
+        </div>
+      )}
+      {active && (
+        <details className="lesson" open={teacher}>
+          <summary>Comparar algoritmos</summary>
+          <p>
+            Kociemba · {original.length} movimentos · {runtime.toFixed(1)} ms,
+            incluindo preparo.
+          </p>
+          <p>
+            Profundidade crescente ·{" "}
+            {comparison
+              ? (comparison.moves
+                  ? comparison.moves.length + " movimentos"
+                  : "sem solução em até 4 giros") +
+                " · " +
+                comparison.visited +
+                " estados visitados · " +
+                comparison.ms.toFixed(1) +
+                " ms"
+              : "calculando…"}
+          </p>
+          {comparison?.moves && step === 0 && (
+            <button
+              disabled={disabled || auto}
+              onClick={() =>
+                setMoves(solution === original ? comparison.moves! : original)
+              }
+            >
+              {solution === original ? "Usar solução mínima" : "Usar Kociemba"}
+            </button>
+          )}
+          <p>
+            Tempos neste navegador. Para testar os dois métodos, restaure o cubo
+            e faça até 4 giros.
+          </p>
+        </details>
+      )}
       <div className="layout">
         <section className="stage">
           <div className="toolbar">

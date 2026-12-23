@@ -349,3 +349,29 @@ code {
     font-size: 11px;
   }
 }
+.study {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.study [aria-pressed="true"] {
+  background: var(--accent);
+  color: #162110;
+}
+.study input {
+  max-width: 100%;
+}
+.lesson {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: #171e2c;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.lesson p {
+  margin: 6px 0;
+  color: #ced7ea;
+}
