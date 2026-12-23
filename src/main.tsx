@@ -218,7 +218,12 @@ function Cubix() {
     <main>
       <header>
         <strong>
-          <i /> Cubix
+          <i aria-hidden="true">
+            {[1, 2, 0, 4, 3, 5, 5, 0, 1].map((c, i) => (
+              <b key={i} style={{ background: colors[c] }} />
+            ))}
+          </i>
+          Cubix
         </strong>
         <span>Laboratório 3D</span>
         <button disabled={disabled} onClick={() => reset(scramble())}>
@@ -399,15 +404,12 @@ function Cubix() {
           </small>
         </section>
         <section className="controls">
-          <div className="eyebrow">
-            {active ? "RESOLUÇÃO GUIADA" : "CONFIGURAÇÃO"}
-          </div>
           <h1>
             {finished
               ? "Cubo resolvido"
               : active
                 ? "Passo a passo"
-                : "Prepare o cubo"}
+                : "Embaralhe ou pinte"}
           </h1>
           {!active ? (
             <>
@@ -436,9 +438,9 @@ function Cubix() {
                           key={f + s}
                           title={instruction(f + s)}
                           disabled={disabled}
+                          style={{ background: palette[i] }}
                           onClick={() => animate(f + s)}
                         >
-                          <i style={{ background: palette[i] }} />
                           {f + s}
                         </button>
                       )),
@@ -519,7 +521,7 @@ function Cubix() {
                 <>
                   <div
                     className="notation"
-                    style={{ color: palette[faces.indexOf(next[0])] }}
+                    style={{ background: palette[faces.indexOf(next[0])] }}
                   >
                     {next}
                   </div>

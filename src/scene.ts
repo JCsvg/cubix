@@ -73,7 +73,7 @@ export function createScene(
   });
   const indicator = new T.Group();
   const line = new T.MeshBasicMaterial({
-    color: "#a9ff62",
+    color: "#17130f",
     depthTest: false,
     transparent: true,
     opacity: 0.96,
