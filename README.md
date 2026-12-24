@@ -12,10 +12,11 @@ Compartilhe a posição e a orientação por URL. A vista expandida separa as pe
 |---|---|
 | Girar a câmera | Arrastar |
 | Orientação | Em cima, Embaixo, Frente |
-| Configurar as faces | Girar ou Pintar |
+| Configurar as faces | Girar face ou Pintar faces |
 | Calcular a sequência | Resolver |
-| Avançar um movimento | Espaço ou Avançar |
-| Desfazer um movimento | Voltar |
+| Ir ao começo ou ao fim | ⏮ e ⏭ |
+| Avançar um movimento | Espaço ou ↷ |
+| Desfazer um movimento | ↶ |
 
 ## Execução local
 

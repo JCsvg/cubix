@@ -45,3 +45,16 @@ export function solve(state: string) {
     throw Error("Solução não encontrada.");
   return sequence.trim().split(/\s+/);
 }
+// Quantos giros da sequência pertencem à fase 1: depois dela os cantos e as
+// arestas estão orientados e as quatro arestas centrais estão no meio.
+export function phaseOne(state: string, moves: string[]) {
+  const cube = Cube.fromString(state);
+  for (let i = 0; ; i++) {
+    if (
+      i === moves.length ||
+      (!sum(cube.eo) && !sum(cube.co) && cube.ep.slice(8).every((e) => e >= 8))
+    )
+      return i;
+    cube.move(moves[i]);
+  }
+}

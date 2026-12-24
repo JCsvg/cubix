@@ -5,9 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>Cubix • Cubo 3D</title>
-    <meta name="theme-color" content="#ffc60a" />
+    <meta name="theme-color" content="#f1e7d8" />
+    <script>
+      document.documentElement.dataset.t =
+        new URLSearchParams(location.search).get("t") ||
+        localStorage.getItem("cubix-theme") ||
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
   </head>
-  <body style="margin: 0">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -45,7 +45,7 @@ export function createScene(
   const light = new T.DirectionalLight(0xffffff, 2);
   light.position.set(4, 7, 6);
   scene.add(light, new T.HemisphereLight(0xffffff, 0xcddfff, 1.7));
-  const dark = new T.MeshStandardMaterial({ color: 0x101422, roughness: 0.42 });
+  const dark = new T.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 0.42 });
   const body = new RoundedBoxGeometry(0.99, 0.99, 0.99, 3, 0.09);
   const tile = new RoundedBoxGeometry(0.87, 0.87, 0.052, 1, 0.026);
   const plastic = colors.map(
@@ -73,7 +73,7 @@ export function createScene(
   });
   const indicator = new T.Group();
   const line = new T.MeshBasicMaterial({
-    color: "#17130f",
+    color: "#e0442c",
     depthTest: false,
     transparent: true,
     opacity: 0.96,

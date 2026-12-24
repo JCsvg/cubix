@@ -1,12 +1,12 @@
 import { Vector3 } from "three";
 export const faces = "URFDLB";
 export const colors = [
-  "#f4f4ef",
-  "#fc453e",
-  "#29d49b",
-  "#ffcf35",
-  "#ff832a",
-  "#4083ff",
+  "#ffffff",
+  "#d9362b",
+  "#16a05a",
+  "#ffd000",
+  "#ff8a1f",
+  "#1d6fe0",
 ];
 export const names = [
   "superior",
@@ -67,14 +67,18 @@ export function rotate(state: string, move: string) {
   });
   return result.join("");
 }
-export function scramble() {
-  let value = solved,
+export function scrambleMoves() {
+  let state = solved,
     previous = "";
+  const moves: string[] = [];
   for (let i = 0; i < 22; i++) {
     const choices = faces.replace(previous, "");
     const face = choices[Math.floor(Math.random() * choices.length)];
-    value = rotate(value, face + ["", "'", "2"][Math.floor(Math.random() * 3)]);
+    const move = face + ["", "'", "2"][Math.floor(Math.random() * 3)];
+    state = rotate(state, move);
+    moves.push(move);
     previous = face;
   }
-  return value;
+  return { state, moves };
 }
+export const scramble = () => scrambleMoves().state;

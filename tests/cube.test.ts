@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import Cube from "cubejs";
 import { rotate, inverse, solved, faces, scramble } from "../src/model.ts";
-import { validate, solve } from "../src/solver.ts";
+import { validate, solve, phaseOne } from "../src/solver.ts";
 test("18 rotações 3D batem com a notação do solucionador", () => {
   const state = scramble();
   for (const f of faces)
@@ -58,4 +58,12 @@ test("24 orientações preservam os centros opostos e os 18 movimentos físicos"
         }
     }
   assert.equal(seen.size, 24);
+});
+test("a fase 2 só usa U, D e meias-voltas", () => {
+  for (let i = 0; i < 3; i++) {
+    const s = scramble(),
+      moves = solve(s);
+    for (const move of moves.slice(phaseOne(s, moves)))
+      assert.match(move, /^([UD]|[RFLB]2)/);
+  }
 });
