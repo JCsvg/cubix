@@ -1,4 +1,5 @@
-import { readLink, share } from "./study";
+import { share } from "./study";
+import { start, keyAction, positionKey } from "./session";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -23,7 +24,27 @@ function instruction(m: string) {
   return "Gire a face " + names[faces.indexOf(m[0])] + " " + angle + ".";
 }
 const orientationKey = "cubix-orientation-v1";
-const shared = readLink(location.hash);
+function read(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+// o link vale uma vez: depois o endereço fica limpo e o F5 usa o cubo salvo
+function clearHash() {
+  if (location.hash)
+    history.replaceState(null, "", location.pathname + location.search);
+}
+const boot = start(location.hash, read(positionKey));
+const shared = boot.link;
+if (shared) save(orientationKey, { top: shared.top, front: shared.front });
+clearHash();
 function initialOrientation() {
   if (shared) return { top: shared.top, front: shared.front };
   try {
@@ -46,14 +67,15 @@ function Cubix() {
         : [2, 0, 1].find((n) => validFront(up, n))!,
     };
     orient(selection);
-    try {
-      localStorage.setItem(orientationKey, JSON.stringify(selection));
-    } catch {}
+    save(orientationKey, selection);
     view.current?.home();
   }
-  const [first] = useState(() =>
-    shared ? { state: shared.state, moves: [] } : scrambleMoves(),
-  );
+  const [first] = useState(() => boot.position ?? scrambleMoves());
+  const [notice, note] = useState(boot.notice);
+  // giros pedidos pelo teclado: saem um por vez, na ordem digitada
+  const [queue, setQueue] = useState<string[]>([]);
+  // vale na hora: duas teclas podem chegar antes de a tela redesenhar
+  const turning = useRef(false);
   const [state, set] = useState(first.state);
   const [mixed, mix] = useState<string[]>(first.moves);
   const [phase, split] = useState(0);
@@ -107,12 +129,32 @@ function Cubix() {
   useEffect(() => {
     copy("");
   }, [state, top, front]);
+  useEffect(() => {
+    save(positionKey, { state, mixed });
+  }, [state, mixed]);
+  // link colado na mesma aba
+  useEffect(() => {
+    function open() {
+      const next = start(location.hash, read(positionKey));
+      if (next.link) {
+        if (turning.current) return location.reload();
+        reset(next.link.state);
+        orient({ top: next.link.top, front: next.link.front });
+        save(orientationKey, { top: next.link.top, front: next.link.front });
+      } else note(next.notice);
+      clearHash();
+    }
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  });
   function shuffle() {
     const { state, moves } = scrambleMoves();
     reset(state);
     mix(moves);
   }
   function reset(s: string) {
+    setQueue([]);
+    note("");
     mix([]);
     worker.current?.terminate();
     worker.current = null;
@@ -142,7 +184,8 @@ function Cubix() {
     if (mode === "Pintar") paint(i);
   };
   function animate(m: string, position?: number) {
-    if (disabled) return;
+    if (disabled || turning.current) return;
+    turning.current = true;
     lock(true);
     const finish = () => {
       const s = rotate(state, frame.logicalMove(m));
@@ -152,6 +195,7 @@ function Cubix() {
         seek(position);
         if (position === moves.length) play(false);
       }
+      turning.current = false;
       lock(false);
     };
     if (view.current)
@@ -179,19 +223,28 @@ function Cubix() {
   });
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (
-        e.code !== "Space" ||
-        !active ||
-        e.target instanceof HTMLSelectElement
-      )
-        return;
-      e.preventDefault();
-      if (e.repeat || disabled) return;
-      if (auto) play(false);
-      else advance();
+      const action = keyAction(e, (e.target as Element).tagName);
+      if (!action) return;
+      if (action === "advance") {
+        if (!active) return;
+        e.preventDefault();
+        if (e.repeat || disabled) return;
+        if (auto) play(false);
+        else advance();
+      } else {
+        if (active || painting) return;
+        e.preventDefault();
+        if (e.repeat || loading) return;
+        setQueue((waiting) => [...waiting, action]);
+      }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  });
+  useEffect(() => {
+    if (disabled || active || turning.current || !queue.length) return;
+    setQueue((waiting) => waiting.slice(1));
+    animate(queue[0]);
   });
   function solve() {
     if (disabled || state === solved) return;
@@ -202,10 +255,6 @@ function Cubix() {
       { type: "module" },
     ));
     thread.onmessage = ({ data }) => {
-      if (data.comparison) {
-        compare(data.comparison);
-        return;
-      }
       wait(false);
       if (data.error) {
         warn(data.error);
@@ -213,8 +262,11 @@ function Cubix() {
       }
       timing(data.ms);
       split(data.phase);
+      compare(data.comparison);
       keep(data.moves);
-      setMoves(data.moves);
+      // quando a busca por profundidade acha solução, ela é a mínima
+      const short: string[] | null = data.comparison.moves;
+      setMoves(short && short.length <= data.moves.length ? short : data.moves);
       seek(0);
       remember([]);
       changeMode("Girar");
@@ -345,8 +397,9 @@ function Cubix() {
               ? mixed.map(frame.visibleMove).join(" ")
               : state === solved
                 ? "Cubo montado."
-                : "Posição montada à mão ou recebida por link."}
+                : "Posição montada à mão, salva ou recebida por link."}
           </p>
+          {notice && <p role="alert">{notice}</p>}
           <div className="grid two">
             <button disabled={disabled} onClick={shuffle}>
               Embaralhar
@@ -363,7 +416,7 @@ function Cubix() {
           {active
             ? "Solução, " +
               moves.length +
-              " movimentos (" +
+              (moves.length === 1 ? " movimento (" : " movimentos (") +
               (kociemba ? "método de Kociemba" : "busca por profundidade") +
               ")"
             : "Solução"}
@@ -372,9 +425,20 @@ function Cubix() {
           {active ? (
             <p className="sequence">
               {moves.map((m, i) => (
-                <span key={i} className={step === i ? "current" : ""}>
+                <button
+                  key={i}
+                  className={step === i ? "current" : ""}
+                  aria-current={step === i ? "step" : undefined}
+                  title="Ir até este movimento"
+                  disabled={disabled}
+                  onClick={(e) => {
+                    jump(i);
+                    // depois do clique o espaço volta a avançar
+                    if (e.detail) e.currentTarget.blur();
+                  }}
+                >
                   {m}
-                </span>
+                </button>
               ))}
             </p>
           ) : (
@@ -408,7 +472,9 @@ function Cubix() {
             {!active
               ? "Embaralhe ou pinte o cubo e peça a solução."
               : finished
-                ? "Cubo resolvido em " + moves.length + " movimentos."
+                ? "Cubo resolvido em " +
+                  moves.length +
+                  (moves.length === 1 ? " movimento." : " movimentos.")
                 : (kociemba
                     ? step < phase
                       ? "Fase 1 de 2: orientar peças. "
@@ -535,6 +601,11 @@ function Cubix() {
                 )),
               )}
             </div>
+          )}
+          {!active && !painting && (
+            <p className="keys">
+              Teclado: U, R, F, D, L e B giram. Com Shift, invertem.
+            </p>
           )}
           {!active && (
             <div className="grid two">

@@ -5,13 +5,11 @@ self.onmessage = ({ data }) => {
     const start = performance.now();
     const moves = solve(data);
     const middle = performance.now();
+    const result = shallow(data);
     self.postMessage({
       moves,
       phase: phaseOne(data, moves),
       ms: middle - start,
-    });
-    const result = shallow(data);
-    self.postMessage({
       comparison: { ...result, ms: performance.now() - middle },
     });
   } catch (e) {
