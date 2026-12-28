@@ -35,6 +35,11 @@ export function start(hash: string, saved: string | null) {
   return { link, position, notice };
 }
 
+// Quando a busca por profundidade acha solução, ela é a mínima.
+export function preferred(kociemba: string[], shortest: string[] | null) {
+  return shortest && shortest.length <= kociemba.length ? shortest : kociemba;
+}
+
 // Devolve "advance", um giro (R, R') ou nada, conforme a tecla e o foco.
 export function keyAction(
   e: {

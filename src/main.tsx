@@ -1,5 +1,5 @@
 import { share } from "./study";
-import { start, keyAction, positionKey } from "./session";
+import { start, keyAction, preferred, positionKey } from "./session";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -264,9 +264,7 @@ function Cubix() {
       split(data.phase);
       compare(data.comparison);
       keep(data.moves);
-      // quando a busca por profundidade acha solução, ela é a mínima
-      const short: string[] | null = data.comparison.moves;
-      setMoves(short && short.length <= data.moves.length ? short : data.moves);
+      setMoves(preferred(data.moves, data.comparison.moves));
       seek(0);
       remember([]);
       changeMode("Girar");

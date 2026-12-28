@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { start, keyAction } from "../src/session.ts";
-import { share } from "../src/study.ts";
+import { start, keyAction, preferred } from "../src/session.ts";
+import { share, shallow } from "../src/study.ts";
 import { solved, rotate } from "../src/model.ts";
 
 const mixed = ["R", "U"];
@@ -48,4 +48,11 @@ test("espaço não atropela botão com foco, letras giram", () => {
   );
   assert.equal(keyAction(key("KeyL", "l"), "SELECT"), undefined);
   assert.equal(keyAction(key("KeyX", "x"), "BODY"), undefined);
+});
+test("a solução mínima vem escolhida quando existe", () => {
+  const long = ["U", "R", "F", "D", "L", "B", "U", "R", "F"];
+  const short = shallow(state).moves;
+  assert.equal(short?.length, 2);
+  assert.deepEqual(preferred(long, short), short);
+  assert.equal(preferred(long, null), long);
 });
